@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRANITO — AZZURE · Controle de Entrega</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg:#0a0e14; --surface:#111620; --surface2:#1a2030; --border:#1e2a3a;
+    --accent:#3b82f6; --accent2:#60a5fa; --gold:#c8a96e;
+    --text:#e8edf5; --muted:#5a6a80;
+    --falta:#f59e0b; --producao:#3b82f6; --entregue:#10b981;
+    --falta-bg:rgba(245,158,11,0.12); --producao-bg:rgba(59,130,246,0.12); --entregue-bg:rgba(16,185,129,0.12);
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden}
+
+  /* ── HEADER ── */
+  header{position:relative;padding:24px 40px 0;border-bottom:1px solid var(--border);background:linear-gradient(135deg,#0a0e14 0%,#0f1a2b 100%);overflow:hidden}
+  header::before{content:'';position:absolute;top:-60px;right:-60px;width:240px;height:240px;background:radial-gradient(circle,rgba(59,130,246,0.15) 0%,transparent 70%);pointer-events:none}
+  .header-inner{display:flex;align-items:flex-start;justify-content:space-between;max-width:1400px;margin:0 auto;padding-bottom:0}
+  .logo-block{display:flex;flex-direction:column;gap:2px;padding-bottom:16px}
+  .logo-main{font-family:'Bebas Neue',sans-serif;font-size:42px;letter-spacing:6px;color:var(--text);line-height:1}
+  .logo-sub{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:10px;color:var(--gold);line-height:1}
+  .header-right{display:flex;flex-direction:column;align-items:flex-end;gap:12px;padding-bottom:0}
+  .header-badge{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 18px;text-align:right}
+  .header-badge span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)}
+  .header-badge strong{font-family:'DM Mono',monospace;font-size:13px;color:var(--accent2)}
+
+  /* ── TABS ── */
+  .tabs{display:flex;gap:0;align-self:flex-end}
+  .tab-btn{padding:10px 28px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .2s;white-space:nowrap}
+  .tab-btn:hover{color:var(--text)}
+  .tab-btn.active{color:var(--accent2);border-bottom-color:var(--accent)}
+
+  /* ── LAYOUT ── */
+  .app{max-width:1400px;margin:0 auto;padding:32px 40px}
+  .tab-panel{display:none}.tab-panel.active{display:block}
+
+  /* ── STATS ── */
+  .stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 22px;position:relative;overflow:hidden}
+  .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:12px 12px 0 0}
+  .stat-card.total::before{background:var(--gold)} .stat-card.falta::before{background:var(--falta)}
+  .stat-card.prod::before{background:var(--producao)} .stat-card.ent::before{background:var(--entregue)}
+  .stat-label{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:6px}
+  .stat-value{font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:2px;line-height:1}
+  .stat-card.total .stat-value{color:var(--gold)} .stat-card.falta .stat-value{color:var(--falta)}
+  .stat-card.prod .stat-value{color:var(--producao)} .stat-card.ent .stat-value{color:var(--entregue)}
+
+  /* ── BUTTONS ── */
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:8px;border:none;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:1px;white-space:nowrap}
+  .btn-primary{background:var(--accent);color:#fff} .btn-primary:hover{background:var(--accent2);transform:translateY(-1px);box-shadow:0 4px 16px rgba(59,130,246,0.3)}
+  .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)} .btn-ghost:hover{border-color:var(--accent);color:var(--accent2)}
+  .btn-danger{background:transparent;color:#ef4444;border:1px solid rgba(239,68,68,0.3)} .btn-danger:hover{background:rgba(239,68,68,0.1)}
+  .btn-green{background:var(--entregue);color:#fff} .btn-green:hover{background:#059669;transform:translateY(-1px);box-shadow:0 4px 16px rgba(16,185,129,0.3)}
+  .btn-sm{padding:6px 14px;font-size:11px}
+  .actions-row{display:flex;align-items:center;gap:12px;margin-bottom:28px;flex-wrap:wrap}
+  .search-box{flex:1;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 16px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+  .search-box:focus{border-color:var(--accent)} .search-box::placeholder{color:var(--muted)}
+
+  /* ── FLOOR / APT ── */
+  .floor-section{margin-bottom:20px;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .floor-header{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;cursor:pointer;background:var(--surface2);border-bottom:1px solid var(--border);user-select:none;transition:background .2s}
+  .floor-header:hover{background:#1e2840}
+  .floor-title-wrap{display:flex;align-items:center;gap:14px}
+  .floor-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),#1d4ed8);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:15px;flex-shrink:0}
+  .floor-name{font-size:15px;font-weight:600;letter-spacing:.5px} .floor-meta{font-size:12px;color:var(--muted)}
+  .floor-right{display:flex;align-items:center;gap:10px}
+  .floor-pills{display:flex;gap:6px}
+  .pill{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;font-family:'DM Mono',monospace}
+  .pill-f{background:var(--falta-bg);color:var(--falta)} .pill-p{background:var(--producao-bg);color:var(--producao)} .pill-e{background:var(--entregue-bg);color:var(--entregue)}
+  .chevron{font-size:18px;color:var(--muted);transition:transform .3s;display:inline-block} .chevron.open{transform:rotate(180deg)}
+  .apt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1px;background:var(--border)}
+  .apt-card{background:var(--bg);padding:18px 22px}
+  .apt-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .apt-number{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--gold)}
+  .apt-actions{display:flex;gap:6px}
+  .iBtn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;transition:all .15s;flex-shrink:0;vertical-align:middle}
+  .iBtn:hover{border-color:var(--accent);color:var(--accent2);background:rgba(59,130,246,0.08)}
+  .iBtn.del:hover{border-color:#ef4444;color:#ef4444;background:rgba(239,68,68,0.08)}
+  .iBtn.ok{color:var(--entregue);border-color:rgba(16,185,129,0.35)} .iBtn.ok:hover{background:rgba(16,185,129,0.1)}
+  .items-list{display:flex;flex-direction:column;gap:5px}
+  .item-row{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:6px;padding:7px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--border);transition:border-color .15s}
+  .item-row:hover{border-color:#2a3a50}
+  .item-left{display:flex;flex-direction:column;gap:1px;min-width:0;overflow:hidden}
+  .item-name{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item-code{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)}
+  .status-select{appearance:none;border-radius:6px;padding:5px 8px;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;cursor:pointer;outline:none;transition:all .15s;min-width:114px;text-align:center;border:1px solid var(--border);background:var(--surface2);color:var(--text)}
+  .status-select.falta{color:var(--falta);border-color:rgba(245,158,11,0.4);background:var(--falta-bg)}
+  .status-select.producao{color:var(--producao);border-color:rgba(59,130,246,0.4);background:var(--producao-bg)}
+  .status-select.entregue{color:var(--entregue);border-color:rgba(16,185,129,0.4);background:var(--entregue-bg)}
+  .item-row.editing{grid-template-columns:1fr 72px auto auto auto;border-color:var(--accent);background:rgba(59,130,246,0.05)}
+  .edit-inp{background:transparent;border:none;outline:none;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;width:100%;border-bottom:1px solid var(--accent);padding-bottom:1px}
+  .edit-code-inp{background:transparent;border:none;outline:none;color:var(--muted);font-family:'DM Mono',monospace;font-size:10px;width:100%;border-bottom:1px solid var(--border);padding-bottom:1px;margin-top:3px}
+  .add-item-row{display:grid;grid-template-columns:1fr 72px auto;align-items:center;gap:6px;padding:7px 10px;border-radius:7px;border:1px dashed var(--accent);background:rgba(59,130,246,0.04);margin-top:2px}
+  .add-item-row input{background:transparent;border:none;outline:none;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;width:100%;border-bottom:1px solid var(--border);padding-bottom:1px}
+  .add-item-row input:focus{border-color:var(--accent)} .add-item-row input::placeholder{color:var(--muted);font-size:11px}
+  .add-item-trigger{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:7px;border:1px dashed var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer;width:100%;transition:all .15s;margin-top:2px;font-family:'DM Sans',sans-serif;letter-spacing:.5px}
+  .add-item-trigger:hover{border-color:var(--accent);color:var(--accent2);background:rgba(59,130,246,0.04)}
+  .progress-bar{height:4px;background:var(--surface2);border-radius:4px;margin:0 22px;overflow:hidden}
+  .progress-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--entregue),#059669);transition:width .4s ease}
+
+  /* ── MODALS ── */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;animation:fadeOv .2s ease}
+  @keyframes fadeOv{from{opacity:0}to{opacity:1}}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;width:100%;max-width:440px;animation:slideUp .25s ease;box-shadow:0 24px 64px rgba(0,0,0,.5)}
+  @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal h2{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:3px;color:var(--gold);margin-bottom:24px}
+  .form-group{margin-bottom:18px}
+  .form-label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:8px}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s}
+  .form-input:focus{border-color:var(--accent)}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:28px}
+
+  /* ── EMPTY ── */
+  .empty{text-align:center;padding:60px 20px;color:var(--muted)}
+  .empty-icon{font-size:48px;margin-bottom:16px;opacity:.4}
+  .empty h3{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;color:var(--muted);margin-bottom:8px}
+  .empty p{font-size:13px}
+
+  /* ── REPORT ── */
+  .report-toolbar{display:flex;align-items:flex-start;gap:16px;margin-bottom:24px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 24px}
+  .filter-group{display:flex;flex-direction:column;gap:6px;flex:1;min-width:160px}
+  .filter-label{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)}
+  .filter-select{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;cursor:pointer;transition:border-color .2s;width:100%}
+  .filter-select:focus{border-color:var(--accent)}
+  .filter-checkboxes{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+  .filter-check-item{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
+  .filter-check-item input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+  .toolbar-actions{display:flex;align-items:flex-end;gap:8px;padding-top:2px;flex-wrap:wrap}
+
+  /* CHARTS ROW */
+  .charts-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:24px}
+  .chart-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+  .chart-title{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:16px}
+  .donut-wrap{display:flex;align-items:center;gap:20px}
+  .donut-svg{flex-shrink:0}
+  .donut-legend{display:flex;flex-direction:column;gap:8px;flex:1}
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:12px}
+  .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .legend-val{margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)}
+  .bar-list{display:flex;flex-direction:column;gap:10px}
+  .bar-item-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px}
+  .bar-track{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--entregue),#059669);transition:width .5s ease}
+  .bar-fill.falta-bar{background:linear-gradient(90deg,var(--falta),#d97706)}
+  .bar-fill.prod-bar{background:linear-gradient(90deg,var(--producao),#1d4ed8)}
+
+  /* REPORT TABLE */
+  .report-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .report-table-header{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--border);background:var(--surface2)}
+  .report-table-title{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;color:var(--text)}
+  .report-table-count{font-size:12px;color:var(--muted);font-family:'DM Mono',monospace}
+  .rtable{width:100%;border-collapse:collapse}
+  .rtable th{padding:10px 16px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--surface2);font-weight:600;white-space:nowrap}
+  .rtable td{padding:10px 16px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle}
+  .rtable tr:last-child td{border-bottom:none}
+  .rtable tr:hover td{background:rgba(59,130,246,0.04)}
+  .rtable .td-floor{color:var(--muted);font-size:12px}
+  .rtable .td-apt{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:1px;color:var(--gold)}
+  .rtable .td-code{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)}
+  .status-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;font-family:'DM Mono',monospace;white-space:nowrap}
+  .status-badge.falta{background:var(--falta-bg);color:var(--falta)}
+  .status-badge.producao{background:var(--producao-bg);color:var(--producao)}
+  .status-badge.entregue{background:var(--entregue-bg);color:var(--entregue)}
+  .status-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+  /* APT SELECTOR in report */
+  .selector-panel{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;max-height:180px;overflow-y:auto;margin-top:4px}
+  .selector-panel .check-item{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;font-size:13px}
+  .selector-panel .check-item input{accent-color:var(--accent);cursor:pointer}
+  .selector-panel .check-group-label{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+  .selector-panel .check-group-label:first-child{margin-top:0}
+
+  .hidden{display:none!important}
+  ::-webkit-scrollbar{width:6px} ::-webkit-scrollbar-track{background:var(--bg)} ::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:4px}
+
+  @media(max-width:768px){
+    header{padding:20px 20px 0} .app{padding:20px}
+    .stats-bar{grid-template-columns:repeat(2,1fr)}
+    .apt-grid{grid-template-columns:1fr}
+    .logo-main{font-size:30px} .floor-pills{display:none}
+    .charts-row{grid-template-columns:1fr}
+    .header-inner{flex-wrap:wrap;gap:12px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo-block">
+      <span class="logo-main">GRANITO</span>
+      <span class="logo-sub">AZZURE</span>
+    </div>
+    <div class="header-right">
+      <div class="header-badge">
+        <span>Sistema de Controle</span>
+        <strong id="dateDisplay"></strong>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('cadastro')">Cadastro</button>
+        <button class="tab-btn" onclick="switchTab('relatorio')">Relatório</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- ═══ TAB: CADASTRO ═══ -->
+  <div class="tab-panel active" id="tab-cadastro">
+    <div class="stats-bar">
+      <div class="stat-card total"><div class="stat-label">Total de Peças</div><div class="stat-value" id="statTotal">0</div></div>
+      <div class="stat-card falta"><div class="stat-label">Falta Medir</div><div class="stat-value" id="statFalta">0</div></div>
+      <div class="stat-card prod"><div class="stat-label">Em Produção</div><div class="stat-value" id="statProd">0</div></div>
+      <div class="stat-card ent"><div class="stat-label">Entregue</div><div class="stat-value" id="statEnt">0</div></div>
+    </div>
+    <div class="actions-row">
+      <button class="btn btn-primary" onclick="openFloorModal()">＋ Novo Pavimento</button>
+      <input class="search-box" type="text" placeholder="Buscar pavimento ou apartamento…" oninput="renderAll()" id="searchInput">
+    </div>
+    <div id="floorList"></div>
+    <div class="empty hidden" id="emptyState">
+      <div class="empty-icon">🏢</div>
+      <h3>Nenhum Pavimento</h3>
+      <p>Clique em "Novo Pavimento" para começar.</p>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: RELATÓRIO ═══ -->
+  <div class="tab-panel" id="tab-relatorio">
+
+    <!-- TOOLBAR / FILTERS -->
+    <div class="report-toolbar">
+      <div class="filter-group">
+        <span class="filter-label">Pavimento</span>
+        <select class="filter-select" id="rptFloor" onchange="onRptFloorChange()">
+          <option value="">Todos os pavimentos</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Apartamentos</span>
+        <div class="selector-panel" id="aptSelectorPanel">
+          <span style="font-size:12px;color:var(--muted)">Selecione um pavimento acima</span>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Status</span>
+        <div class="filter-checkboxes">
+          <label class="filter-check-item"><input type="checkbox" id="chkFalta" checked onchange="renderReport()"> <span style="color:var(--falta)">● Falta Medir</span></label>
+          <label class="filter-check-item"><input type="checkbox" id="chkProd"  checked onchange="renderReport()"> <span style="color:var(--producao)">● Em Produção</span></label>
+          <label class="filter-check-item"><input type="checkbox" id="chkEnt"   checked onchange="renderReport()"> <span style="color:var(--entregue)">● Entregue</span></label>
+        </div>
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn btn-ghost btn-sm" onclick="resetReportFilters()">Limpar Filtros</button>
+        <button class="btn btn-green" onclick="exportExcel()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Exportar Excel
+        </button>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Distribuição Geral</div>
+        <div class="donut-wrap">
+          <svg class="donut-svg" id="donutSvg" width="100" height="100" viewBox="0 0 100 100"></svg>
+          <div class="donut-legend" id="donutLegend"></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Progresso por Pavimento</div>
+        <div class="bar-list" id="floorBars"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top Peças Pendentes</div>
+        <div class="bar-list" id="itemBars"></div>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="report-table-wrap">
+      <div class="report-table-header">
+        <span class="report-table-title">Detalhamento de Peças</span>
+        <span class="report-table-count" id="rptCount">0 registros</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="rtable">
+          <thead>
+            <tr>
+              <th>Pavimento</th>
+              <th>Apartamento</th>
+              <th>Peça</th>
+              <th>Código</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="rptTbody"></tbody>
+        </table>
+        <div class="empty hidden" id="rptEmpty" style="border-radius:0;border:none">
+          <div class="empty-icon">📋</div>
+          <h3>Sem Registros</h3>
+          <p>Ajuste os filtros para ver os dados.</p>
+        </div>
+      </div>
+    </div>
+  </div><!-- /tab-relatorio -->
+
+</div><!-- /app -->
+
+<!-- Modal: Floor -->
+<div class="overlay hidden" id="floorModal">
+  <div class="modal">
+    <h2 id="floorModalTitle">Novo Pavimento</h2>
+    <div class="form-group">
+      <label class="form-label">Nome do Pavimento</label>
+      <input class="form-input" id="floorName" placeholder="Ex: 1º Pavimento, Térreo…">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeFloorModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveFloor()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Apt -->
+<div class="overlay hidden" id="aptModal">
+  <div class="modal">
+    <h2>Adicionar Apartamento</h2>
+    <div class="form-group">
+      <label class="form-label">Número / Identificação</label>
+      <input class="form-input" id="aptNumber" placeholder="Ex: 101, Apto A…">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeAptModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveApt()">Adicionar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Confirm -->
+<div class="overlay hidden" id="confirmModal">
+  <div class="modal">
+    <h2>Confirmar</h2>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:24px;" id="confirmText">Tem certeza?</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeConfirm()">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmAction()">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  DATA & DEFAULTS
+// ══════════════════════════════════════════════════════
+const DEFAULT_ITEMS = [
+  {name:'Porta de Entrada',code:'P02'},{name:'Lavanderia',code:'J26'},
+  {name:'Suíte',code:'J09'},{name:'BWC Suíte',code:'J03'},
+  {name:'BWC Social',code:'J03'},{name:'Quarto Meio',code:'J09'},
+  {name:'Quarto Esquerda',code:'J09'},{name:'Churrasqueira',code:'BCA'},
+];
+const STATUS_OPTS=[{value:'falta',label:'Falta Medir'},{value:'producao',label:'Em Produção'},{value:'entregue',label:'Entregue'}];
+const STATUS_LABEL={falta:'Falta Medir',producao:'Em Produção',entregue:'Entregue'};
+
+let data=JSON.parse(localStorage.getItem('granito_azzure_v2')||'{"floors":[]}');
+let editingFloorId=null,targetFloorId=null,pendingDelete=null;
+let openFloors=new Set(),editingItem={};
+let currentTab='cadastro';
+
+function save(){localStorage.setItem('granito_azzure_v2',JSON.stringify(data))}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function defaultItems(){return DEFAULT_ITEMS.map(d=>({id:uid(),name:d.name,code:d.code,status:'falta'}))}
+function getApt(fid,aid){const fl=data.floors.find(f=>f.id===fid);return fl?fl.apts.find(a=>a.id===aid):null}
+
+// ══════════════════════════════════════════════════════
+//  TAB SWITCHING
+// ══════════════════════════════════════════════════════
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{b.classList.toggle('active',['cadastro','relatorio'][i]===tab)});
+  document.getElementById('tab-cadastro').classList.toggle('active',tab==='cadastro');
+  document.getElementById('tab-relatorio').classList.toggle('active',tab==='relatorio');
+  if(tab==='relatorio'){populateReportFilters();renderReport();}
+}
+
+// ══════════════════════════════════════════════════════
+//  STATS
+// ══════════════════════════════════════════════════════
+function calcStats(){
+  let total=0,falta=0,prod=0,ent=0;
+  data.floors.forEach(fl=>fl.apts.forEach(apt=>apt.items.forEach(it=>{
+    total++;if(it.status==='falta')falta++;else if(it.status==='producao')prod++;else ent++;
+  })));
+  document.getElementById('statTotal').textContent=total;
+  document.getElementById('statFalta').textContent=falta;
+  document.getElementById('statProd').textContent=prod;
+  document.getElementById('statEnt').textContent=ent;
+}
+function countStatus(fl,st){let c=0;fl.apts.forEach(apt=>apt.items.forEach(it=>{if(it.status===st)c++;}));return c}
+
+// ══════════════════════════════════════════════════════
+//  CADASTRO RENDER
+// ══════════════════════════════════════════════════════
+function renderAll(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const list=document.getElementById('floorList');
+  const empty=document.getElementById('emptyState');
+  list.innerHTML='';
+  let visible=0;
+  data.floors.forEach(fl=>{
+    const matchFloor=fl.name.toLowerCase().includes(q);
+    const visApts=fl.apts.filter(a=>matchFloor||a.number.toLowerCase().includes(q));
+    if(!matchFloor&&visApts.length===0)return;
+    visible++;
+    const isOpen=openFloors.has(fl.id);
+    const faltaC=countStatus(fl,'falta'),prodC=countStatus(fl,'producao'),entC=countStatus(fl,'entregue');
+    const totalI=fl.apts.reduce((s,a)=>s+a.items.length,0);
+    const pct=totalI?Math.round(entC/totalI*100):0;
+    const sec=document.createElement('div');
+    sec.className='floor-section';
+    let inner='';
+    if(isOpen){
+      const cards=visApts.length===0
+        ?`<div style="padding:40px;text-align:center;color:var(--muted);font-size:13px;grid-column:1/-1">Nenhum apartamento cadastrado.</div>`
+        :visApts.map(apt=>renderApt(fl.id,apt)).join('');
+      inner=`<div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div style="padding:14px 22px;display:flex;gap:10px;border-bottom:1px solid var(--border)">
+          <button class="btn btn-primary btn-sm" onclick="openAptModal('${fl.id}')">＋ Apartamento</button>
+        </div>
+        <div class="apt-grid">${cards}</div>`;
+    }
+    sec.innerHTML=`
+      <div class="floor-header" onclick="toggleFloor('${fl.id}')">
+        <div class="floor-title-wrap">
+          <div class="floor-icon">${fl.name.charAt(0).toUpperCase()}</div>
+          <div><div class="floor-name">${esc(fl.name)}</div><div class="floor-meta">${fl.apts.length} apto${fl.apts.length!==1?'s':''} · ${pct}% entregue</div></div>
+        </div>
+        <div class="floor-right">
+          <div class="floor-pills">
+            <span class="pill pill-f">${faltaC} falta</span>
+            <span class="pill pill-p">${prodC} prod.</span>
+            <span class="pill pill-e">${entC} ent.</span>
+          </div>
+          <button class="iBtn" onclick="event.stopPropagation();editFloor('${fl.id}')">✎</button>
+          <button class="iBtn del" onclick="event.stopPropagation();askDeleteFloor('${fl.id}')">✕</button>
+          <span class="chevron ${isOpen?'open':''}">▾</span>
+        </div>
+      </div>${inner}`;
+    list.appendChild(sec);
+  });
+  if(data.floors.length===0||visible===0)empty.classList.remove('hidden');else empty.classList.add('hidden');
+  calcStats();
+}
+
+function toggleFloor(id){openFloors.has(id)?openFloors.delete(id):openFloors.add(id);renderAll()}
+
+function renderApt(floorId,apt){
+  const editState=editingItem[apt.id];
+  const addingNew=editState&&editState.itemId==='__new__';
+  const rows=apt.items.map(it=>{
+    const isEditing=editState&&editState.itemId===it.id;
+    if(isEditing){
+      const opts=STATUS_OPTS.map(o=>`<option value="${o.value}" ${o.value===it.status?'selected':''}>${o.label}</option>`).join('');
+      return `<div class="item-row editing">
+        <div class="item-left">
+          <input class="edit-inp" id="ename_${it.id}" value="${esc(it.name)}" placeholder="Nome" onkeydown="editItemKey(event,'${floorId}','${apt.id}','${it.id}')">
+          <input class="edit-code-inp" id="ecode_${it.id}" value="${esc(it.code)}" placeholder="Código" onkeydown="editItemKey(event,'${floorId}','${apt.id}','${it.id}')">
+        </div>
+        <select class="status-select ${it.status}" id="estat_${it.id}" onchange="this.className='status-select '+this.value">${opts}</select>
+        <button class="iBtn ok" onclick="saveItemEdit('${floorId}','${apt.id}','${it.id}')">✓</button>
+        <button class="iBtn del" onclick="cancelEdit('${apt.id}')">✕</button>
+      </div>`;
+    }
+    const opts=STATUS_OPTS.map(o=>`<option value="${o.value}" ${o.value===it.status?'selected':''}>${o.label}</option>`).join('');
+    return `<div class="item-row">
+      <div class="item-left">
+        <span class="item-name" title="${esc(it.name)}">${esc(it.name)}</span>
+        <span class="item-code">${esc(it.code)}</span>
+      </div>
+      <select class="status-select ${it.status}" onchange="changeStatus('${floorId}','${apt.id}','${it.id}',this)">${opts}</select>
+      <button class="iBtn" onclick="startItemEdit('${apt.id}','${it.id}')">✎</button>
+      <button class="iBtn del" onclick="askDeleteItem('${floorId}','${apt.id}','${it.id}')">✕</button>
+    </div>`;
+  }).join('');
+  const addRow=addingNew
+    ?`<div class="add-item-row">
+        <input id="newname_${apt.id}" placeholder="Nome da peça…" onkeydown="addItemKey(event,'${floorId}','${apt.id}')">
+        <input id="newcode_${apt.id}" placeholder="Código" onkeydown="addItemKey(event,'${floorId}','${apt.id}')">
+        <div style="display:flex;gap:4px">
+          <button class="iBtn ok" onclick="confirmAddItem('${floorId}','${apt.id}')">✓</button>
+          <button class="iBtn del" onclick="cancelEdit('${apt.id}')">✕</button>
+        </div>
+      </div>`
+    :`<button class="add-item-trigger" onclick="startAddItem('${apt.id}')"><span style="font-size:15px;line-height:1">＋</span> Adicionar peça</button>`;
+  return `<div class="apt-card">
+    <div class="apt-header">
+      <span class="apt-number">APT ${esc(apt.number)}</span>
+      <div class="apt-actions"><button class="iBtn del" onclick="askDeleteApt('${floorId}','${apt.id}')">✕</button></div>
+    </div>
+    <div class="items-list">${rows}${addRow}</div>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════════════
+//  STATUS / ITEM EDIT / ADD / DELETE
+// ══════════════════════════════════════════════════════
+function changeStatus(fid,aid,iid,sel){
+  const apt=getApt(fid,aid);if(!apt)return;
+  const it=apt.items.find(i=>i.id===iid);if(!it)return;
+  it.status=sel.value;sel.className=`status-select ${sel.value}`;
+  save();calcStats();renderAll();
+}
+function startItemEdit(aid,iid){editingItem[aid]={itemId:iid};renderAll();setTimeout(()=>{const el=document.getElementById('ename_'+iid);if(el){el.focus();el.select()}},60)}
+function cancelEdit(aid){delete editingItem[aid];renderAll()}
+function editItemKey(e,fid,aid,iid){if(e.key==='Enter')saveItemEdit(fid,aid,iid);if(e.key==='Escape')cancelEdit(aid)}
+function saveItemEdit(fid,aid,iid){
+  const ne=document.getElementById('ename_'+iid),ce=document.getElementById('ecode_'+iid),se=document.getElementById('estat_'+iid);
+  if(!ne)return;const name=ne.value.trim();if(!name){ne.focus();return}
+  const apt=getApt(fid,aid),it=apt.items.find(i=>i.id===iid);
+  it.name=name;it.code=ce?ce.value.trim():it.code;it.status=se?se.value:it.status;
+  delete editingItem[aid];save();renderAll();
+}
+function startAddItem(aid){editingItem[aid]={itemId:'__new__'};renderAll();setTimeout(()=>{const el=document.getElementById('newname_'+aid);if(el)el.focus()},60)}
+function addItemKey(e,fid,aid){if(e.key==='Enter')confirmAddItem(fid,aid);if(e.key==='Escape')cancelEdit(aid)}
+function confirmAddItem(fid,aid){
+  const ne=document.getElementById('newname_'+aid),ce=document.getElementById('newcode_'+aid);
+  if(!ne)return;const name=ne.value.trim();if(!name){ne.focus();return}
+  const apt=getApt(fid,aid);if(!apt)return;
+  apt.items.push({id:uid(),name,code:ce?ce.value.trim():'',status:'falta'});
+  delete editingItem[aid];save();renderAll();
+}
+function askDeleteFloor(id){pendingDelete={type:'floor',id};document.getElementById('confirmText').textContent='Excluir este pavimento e todos os apartamentos?';document.getElementById('confirmModal').classList.remove('hidden')}
+function askDeleteApt(fid,aid){pendingDelete={type:'apt',floorId:fid,aptId:aid};document.getElementById('confirmText').textContent='Excluir este apartamento?';document.getElementById('confirmModal').classList.remove('hidden')}
+function askDeleteItem(fid,aid,iid){pendingDelete={type:'item',floorId:fid,aptId:aid,itemId:iid};document.getElementById('confirmText').textContent='Excluir esta peça do apartamento?';document.getElementById('confirmModal').classList.remove('hidden')}
+function closeConfirm(){document.getElementById('confirmModal').classList.add('hidden');pendingDelete=null}
+function confirmAction(){
+  if(!pendingDelete)return;
+  const{type}=pendingDelete;
+  if(type==='floor'){data.floors=data.floors.filter(f=>f.id!==pendingDelete.id);openFloors.delete(pendingDelete.id)}
+  else if(type==='apt'){const fl=data.floors.find(f=>f.id===pendingDelete.floorId);if(fl)fl.apts=fl.apts.filter(a=>a.id!==pendingDelete.aptId);delete editingItem[pendingDelete.aptId]}
+  else if(type==='item'){const apt=getApt(pendingDelete.floorId,pendingDelete.aptId);if(apt)apt.items=apt.items.filter(i=>i.id!==pendingDelete.itemId)}
+  save();closeConfirm();renderAll();
+}
+
+// ══════════════════════════════════════════════════════
+//  FLOOR / APT MODALS
+// ══════════════════════════════════════════════════════
+function openFloorModal(id){
+  editingFloorId=id||null;
+  const inp=document.getElementById('floorName');
+  document.getElementById('floorModalTitle').textContent=id?'Editar Pavimento':'Novo Pavimento';
+  inp.value=id?(data.floors.find(f=>f.id===id)||{name:''}).name:'';
+  document.getElementById('floorModal').classList.remove('hidden');
+  setTimeout(()=>inp.focus(),80);
+}
+function closeFloorModal(){document.getElementById('floorModal').classList.add('hidden')}
+function editFloor(id){openFloorModal(id)}
+function saveFloor(){
+  const name=document.getElementById('floorName').value.trim();if(!name)return;
+  if(editingFloorId){const fl=data.floors.find(f=>f.id===editingFloorId);if(fl)fl.name=name}
+  else data.floors.push({id:uid(),name,apts:[]});
+  save();closeFloorModal();renderAll();
+}
+function openAptModal(fid){
+  targetFloorId=fid;document.getElementById('aptNumber').value='';
+  document.getElementById('aptModal').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('aptNumber').focus(),80);
+}
+function closeAptModal(){document.getElementById('aptModal').classList.add('hidden')}
+function saveApt(){
+  const num=document.getElementById('aptNumber').value.trim();if(!num)return;
+  const fl=data.floors.find(f=>f.id===targetFloorId);if(!fl)return;
+  fl.apts.push({id:uid(),number:num,items:defaultItems()});
+  openFloors.add(targetFloorId);save();closeAptModal();renderAll();
+}
+
+// ══════════════════════════════════════════════════════
+//  REPORT — FILTERS
+// ══════════════════════════════════════════════════════
+function populateReportFilters(){
+  const sel=document.getElementById('rptFloor');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Todos os pavimentos</option>';
+  data.floors.forEach(fl=>{
+    const o=document.createElement('option');
+    o.value=fl.id;o.textContent=fl.name;
+    sel.appendChild(o);
+  });
+  sel.value=cur&&data.floors.find(f=>f.id===cur)?cur:'';
+  onRptFloorChange();
+}
+
+function onRptFloorChange(){
+  const fid=document.getElementById('rptFloor').value;
+  const panel=document.getElementById('aptSelectorPanel');
+  panel.innerHTML='';
+  if(!fid){
+    // show all apts grouped
+    if(data.floors.length===0){panel.innerHTML='<span style="font-size:12px;color:var(--muted)">Nenhum dado cadastrado</span>';renderReport();return}
+    data.floors.forEach(fl=>{
+      const gl=document.createElement('div');gl.className='check-group-label';gl.textContent=fl.name;panel.appendChild(gl);
+      fl.apts.forEach(apt=>{
+        const lbl=document.createElement('label');lbl.className='check-item';
+        lbl.innerHTML=`<input type="checkbox" data-apt="${apt.id}" checked onchange="renderReport()"> APT ${esc(apt.number)}`;
+        panel.appendChild(lbl);
+      });
+    });
+  } else {
+    const fl=data.floors.find(f=>f.id===fid);
+    if(!fl||fl.apts.length===0){panel.innerHTML='<span style="font-size:12px;color:var(--muted)">Nenhum apartamento neste pavimento</span>';renderReport();return}
+    const all=document.createElement('label');all.className='check-item';
+    all.innerHTML=`<input type="checkbox" id="chkAllApts" checked onchange="toggleAllApts(this)"> <strong>Todos</strong>`;
+    panel.appendChild(all);
+    fl.apts.forEach(apt=>{
+      const lbl=document.createElement('label');lbl.className='check-item';
+      lbl.innerHTML=`<input type="checkbox" data-apt="${apt.id}" checked onchange="renderReport()"> APT ${esc(apt.number)}`;
+      panel.appendChild(lbl);
+    });
+  }
+  renderReport();
+}
+
+function toggleAllApts(cb){
+  document.querySelectorAll('#aptSelectorPanel input[data-apt]').forEach(c=>c.checked=cb.checked);
+  renderReport();
+}
+
+function resetReportFilters(){
+  document.getElementById('rptFloor').value='';
+  document.getElementById('chkFalta').checked=true;
+  document.getElementById('chkProd').checked=true;
+  document.getElementById('chkEnt').checked=true;
+  onRptFloorChange();
+}
+
+// get selected apt ids
+function getSelectedAptIds(){
+  const checks=document.querySelectorAll('#aptSelectorPanel input[data-apt]:checked');
+  if(checks.length===0){
+    // if no checkboxes rendered, return all
+    const all=[];data.floors.forEach(fl=>fl.apts.forEach(a=>all.push(a.id)));return all;
+  }
+  return Array.from(checks).map(c=>c.dataset.apt);
+}
+
+function getSelectedStatuses(){
+  const s=[];
+  if(document.getElementById('chkFalta').checked) s.push('falta');
+  if(document.getElementById('chkProd').checked)  s.push('producao');
+  if(document.getElementById('chkEnt').checked)   s.push('entregue');
+  return s;
+}
+
+// ══════════════════════════════════════════════════════
+//  REPORT — RENDER
+// ══════════════════════════════════════════════════════
+function getFilteredRows(){
+  const aptIds=new Set(getSelectedAptIds());
+  const statuses=new Set(getSelectedStatuses());
+  const rows=[];
+  data.floors.forEach(fl=>{
+    fl.apts.forEach(apt=>{
+      if(!aptIds.has(apt.id))return;
+      apt.items.forEach(it=>{
+        if(!statuses.has(it.status))return;
+        rows.push({floor:fl.name,apt:apt.number,name:it.name,code:it.code,status:it.status});
+      });
+    });
+  });
+  return rows;
+}
+
+function renderReport(){
+  const rows=getFilteredRows();
+  // Table
+  const tbody=document.getElementById('rptTbody');
+  const rptEmpty=document.getElementById('rptEmpty');
+  document.getElementById('rptCount').textContent=`${rows.length} registro${rows.length!==1?'s':''}`;
+  if(rows.length===0){tbody.innerHTML='';rptEmpty.classList.remove('hidden');renderCharts([]);return}
+  rptEmpty.classList.add('hidden');
+  tbody.innerHTML=rows.map(r=>`<tr>
+    <td class="td-floor">${esc(r.floor)}</td>
+    <td class="td-apt">${esc(r.apt)}</td>
+    <td>${esc(r.name)}</td>
+    <td class="td-code">${esc(r.code)}</td>
+    <td><span class="status-badge ${r.status}"><span class="status-dot"></span>${STATUS_LABEL[r.status]}</span></td>
+  </tr>`).join('');
+  renderCharts(rows);
+}
+
+// ══════════════════════════════════════════════════════
+//  REPORT — CHARTS
+// ══════════════════════════════════════════════════════
+function renderCharts(rows){
+  // Donut
+  const counts={falta:0,producao:0,entregue:0};
+  rows.forEach(r=>counts[r.status]++);
+  const total=rows.length||1;
+  const colors={falta:'#f59e0b',producao:'#3b82f6',entregue:'#10b981'};
+  const labels={falta:'Falta Medir',producao:'Em Produção',entregue:'Entregue'};
+  const svg=document.getElementById('donutSvg');
+  const legend=document.getElementById('donutLegend');
+  const R=40,cx=50,cy=50,stroke=14;
+  let offset=0;
+  const arcs=Object.entries(counts).map(([k,v])=>{
+    const pct=v/total;
+    const arc={key:k,val:v,pct,offset,color:colors[k]};
+    offset+=pct;return arc;
+  });
+  const circ=2*Math.PI*R;
+  svg.innerHTML=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#1a2030" stroke-width="${stroke}"/>`;
+  arcs.forEach(a=>{
+    if(a.val===0)return;
+    const dash=a.pct*circ;
+    const gap=circ-dash;
+    const rotate=a.offset*360-90;
+    svg.innerHTML+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${a.color}" stroke-width="${stroke}" stroke-dasharray="${dash} ${gap}" transform="rotate(${rotate} ${cx} ${cy})" stroke-linecap="round"/>`;
+  });
+  legend.innerHTML=Object.entries(counts).map(([k,v])=>`
+    <div class="legend-item">
+      <span class="legend-dot" style="background:${colors[k]}"></span>
+      <span style="font-size:12px">${labels[k]}</span>
+      <span class="legend-val">${v}</span>
+    </div>`).join('');
+
+  // Floor progress bars
+  const floorEl=document.getElementById('floorBars');
+  const aptIds=new Set(getSelectedAptIds());
+  const floorData=data.floors.map(fl=>{
+    let tot=0,ent=0;
+    fl.apts.forEach(apt=>{
+      if(!aptIds.has(apt.id))return;
+      apt.items.forEach(it=>{tot++;if(it.status==='entregue')ent++;});
+    });
+    return{name:fl.name,tot,ent,pct:tot?Math.round(ent/tot*100):0};
+  }).filter(f=>f.tot>0);
+  if(floorData.length===0){floorEl.innerHTML=`<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px 0">Sem dados</div>`;} else {
+    floorEl.innerHTML=floorData.map(f=>`
+      <div>
+        <div class="bar-item-label"><span style="font-size:12px">${esc(f.name)}</span><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">${f.pct}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${f.pct}%"></div></div>
+      </div>`).join('');
+  }
+
+  // Top pending items (falta + producao)
+  const itemEl=document.getElementById('itemBars');
+  const itemCounts={};
+  rows.filter(r=>r.status!=='entregue').forEach(r=>{
+    itemCounts[r.name]=(itemCounts[r.name]||0)+1;
+  });
+  const topItems=Object.entries(itemCounts).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxCount=topItems[0]?topItems[0][1]:1;
+  if(topItems.length===0){itemEl.innerHTML=`<div style="color:var(--entregue);font-size:13px;text-align:center;padding:20px 0">✓ Tudo entregue!</div>`} else {
+    itemEl.innerHTML=topItems.map(([name,c])=>`
+      <div>
+        <div class="bar-item-label"><span style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px" title="${esc(name)}">${esc(name)}</span><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--falta)">${c}</span></div>
+        <div class="bar-track"><div class="bar-fill falta-bar" style="width:${Math.round(c/maxCount*100)}%"></div></div>
+      </div>`).join('');
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  EXCEL EXPORT
+// ══════════════════════════════════════════════════════
+function exportExcel(){
+  const rows=getFilteredRows();
+  if(rows.length===0){alert('Nenhum dado para exportar com os filtros selecionados.');return}
+
+  const wb=XLSX.utils.book_new();
+
+  // ── Sheet 1: Detalhamento
+  const wsData=[
+    ['GRANITO — AZZURE · Controle de Entrega'],
+    [`Gerado em: ${new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}`],
+    [],
+    ['Pavimento','Apartamento','Peça','Código','Status'],
+    ...rows.map(r=>[r.floor,'APT '+r.apt,r.name,r.code,STATUS_LABEL[r.status]])
+  ];
+  const ws=XLSX.utils.aoa_to_sheet(wsData);
+
+  // column widths
+  ws['!cols']=[{wch:22},{wch:16},{wch:28},{wch:10},{wch:16}];
+
+  // merge title cell
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:4}},{s:{r:1,c:0},e:{r:1,c:4}}];
+
+  XLSX.utils.book_append_sheet(wb,ws,'Detalhamento');
+
+  // ── Sheet 2: Resumo por Pavimento
+  const floorSummary=[['Pavimento','Total','Falta Medir','Em Produção','Entregue','% Entregue']];
+  const aptIds=new Set(getSelectedAptIds());
+  data.floors.forEach(fl=>{
+    let tot=0,falt=0,prod=0,ent=0;
+    fl.apts.forEach(apt=>{
+      if(!aptIds.has(apt.id))return;
+      apt.items.forEach(it=>{
+        tot++;
+        if(it.status==='falta')falt++;
+        else if(it.status==='producao')prod++;
+        else ent++;
+      });
+    });
+    if(tot>0)floorSummary.push([fl.name,tot,falt,prod,ent,tot?+(ent/tot*100).toFixed(1):0]);
+  });
+  const ws2=XLSX.utils.aoa_to_sheet(floorSummary);
+  ws2['!cols']=[{wch:22},{wch:8},{wch:14},{wch:14},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Resumo Pavimentos');
+
+  // ── Sheet 3: Resumo por Apartamento
+  const aptSummary=[['Pavimento','Apartamento','Total','Falta Medir','Em Produção','Entregue','% Entregue']];
+  data.floors.forEach(fl=>{
+    fl.apts.forEach(apt=>{
+      if(!aptIds.has(apt.id))return;
+      let tot=0,falt=0,prod=0,ent=0;
+      apt.items.forEach(it=>{
+        tot++;
+        if(it.status==='falta')falt++;
+        else if(it.status==='producao')prod++;
+        else ent++;
+      });
+      aptSummary.push([fl.name,'APT '+apt.number,tot,falt,prod,ent,tot?+(ent/tot*100).toFixed(1):0]);
+    });
+  });
+  const ws3=XLSX.utils.aoa_to_sheet(aptSummary);
+  ws3['!cols']=[{wch:22},{wch:16},{wch:8},{wch:14},{wch:14},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws3,'Resumo Apartamentos');
+
+  const date=new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb,`GRANITO_AZZURE_${date}.xlsx`);
+}
+
+// ══════════════════════════════════════════════════════
+//  KEYBOARD
+// ══════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeFloorModal();closeAptModal();closeConfirm()}
+  if(e.key==='Enter'){
+    if(!document.getElementById('floorModal').classList.contains('hidden'))saveFloor();
+    if(!document.getElementById('aptModal').classList.contains('hidden'))saveApt();
+  }
+});
+
+// ══════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════
+document.getElementById('dateDisplay').textContent=
+  new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
+renderAll();
+</script>
+</body>
+</html>
